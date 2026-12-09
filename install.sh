@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Wan2.2-S2V lip-sync only, standalone Pod installer.
 # Independent of the Akumaai and 10Eros installs: fresh ComfyUI + venv in
-# /opt/wan22-s2v, S2V models only (24.0GB), one workflow
-# (Wan22-S2V-LipSync.json). No custom nodes; S2V nodes are ComfyUI core.
+# /opt/wan22-s2v, S2V models only (25.2GB incl. Lightning LoRA), two workflows:
+# Wan22-S2V-LipSync.json (20 steps) and Wan22-S2V-LipSync-Turbo.json
+# (Lightning LoRA, 4 steps, CFG 1; faster, quality may drop). No custom nodes; S2V nodes are ComfyUI core.
 # Image + original audio -> lip-synced video; the audio is attached unchanged.
 # Usage: bash install-wan22-s2v.sh
 #        optional S2V_DIR=/opt/wan22-s2v S2V_PORT=8188 S2V_NO_START=1
@@ -102,6 +103,14 @@ cat > "$S2V_DIR/models.json" <<'S2V_MODELS_JSON'
       "path": "vae/wan_2.1_vae.safetensors",
       "size": 253815318,
       "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976"
+    },
+    {
+      "repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+      "revision": "5df3a4a3ed0628002308022198249dbbbd045d09",
+      "hf_path": "split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
+      "path": "loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
+      "size": 1226977424,
+      "sha256": "698321cb86bd30c4af06c9b84e656a1048c8cb54e06d50694536fb5de37fde41"
     }
   ]
 }
@@ -1249,6 +1258,1195 @@ cat > "$S2V_DIR/ComfyUI/user/default/workflows/Wan22-S2V-LipSync.json" <<'S2V_WO
  "version": 0.4
 }
 S2V_WORKFLOW_JSON
+cat > "$S2V_DIR/ComfyUI/user/default/workflows/Wan22-S2V-LipSync-Turbo.json" <<'S2V_TURBO_WORKFLOW_JSON'
+{
+ "last_node_id": 21,
+ "last_link_id": 26,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "UNETLoader",
+   "pos": [
+    -720,
+    40
+   ],
+   "size": [
+    390,
+    82
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      1
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader"
+   },
+   "widgets_values": [
+    "wan2.2_s2v_14B_fp8_scaled.safetensors",
+    "default"
+   ],
+   "title": "S2Vモデル"
+  },
+  {
+   "id": 2,
+   "type": "ModelSamplingSD3",
+   "pos": [
+    -720,
+    260
+   ],
+   "size": [
+    250,
+    60
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 26
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      2
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ModelSamplingSD3"
+   },
+   "widgets_values": [
+    8
+   ],
+   "title": "シフト（8固定）"
+  },
+  {
+   "id": 3,
+   "type": "CLIPLoader",
+   "pos": [
+    -720,
+    340
+   ],
+   "size": [
+    390,
+    106
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      3,
+      4
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader"
+   },
+   "widgets_values": [
+    "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+    "wan",
+    "default"
+   ],
+   "title": "テキストエンコーダー"
+  },
+  {
+   "id": 4,
+   "type": "VAELoader",
+   "pos": [
+    -720,
+    470
+   ],
+   "size": [
+    390,
+    60
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      5,
+      6
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader"
+   },
+   "widgets_values": [
+    "wan_2.1_vae.safetensors"
+   ],
+   "title": "VAE"
+  },
+  {
+   "id": 5,
+   "type": "AudioEncoderLoader",
+   "pos": [
+    -720,
+    550
+   ],
+   "size": [
+    390,
+    70
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "AUDIO_ENCODER",
+     "type": "AUDIO_ENCODER",
+     "links": [
+      7
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "AudioEncoderLoader"
+   },
+   "widgets_values": [
+    "wav2vec2_large_english_fp16.safetensors"
+   ],
+   "title": "音声エンコーダー"
+  },
+  {
+   "id": 6,
+   "type": "LoadImage",
+   "pos": [
+    -720,
+    700
+   ],
+   "size": [
+    360,
+    314
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      8
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "input.png",
+    "image"
+   ],
+   "title": "人物画像（顔と口が見える画像）"
+  },
+  {
+   "id": 7,
+   "type": "ImageScaleToTotalPixels",
+   "pos": [
+    -720,
+    1050
+   ],
+   "size": [
+    300,
+    90
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 8
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      9,
+      10
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageScaleToTotalPixels"
+   },
+   "widgets_values": [
+    "lanczos",
+    0.4,
+    16
+   ],
+   "title": "サイズ（MP）"
+  },
+  {
+   "id": 8,
+   "type": "GetImageSize",
+   "pos": [
+    -380,
+    1050
+   ],
+   "size": [
+    210,
+    90
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 9
+    }
+   ],
+   "outputs": [
+    {
+     "name": "width",
+     "type": "INT",
+     "links": [
+      11
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": [
+      12
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "batch_size",
+     "type": "INT",
+     "links": [],
+     "slot_index": 2
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "GetImageSize"
+   },
+   "widgets_values": [],
+   "title": "幅・高さ（自動）"
+  },
+  {
+   "id": 9,
+   "type": "LoadAudio",
+   "pos": [
+    -720,
+    1180
+   ],
+   "size": [
+    360,
+    140
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "AUDIO",
+     "type": "AUDIO",
+     "links": [
+      13,
+      14
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadAudio"
+   },
+   "widgets_values": [
+    "audio.wav",
+    null,
+    null
+   ],
+   "title": "元の音声（そのまま使う）"
+  },
+  {
+   "id": 10,
+   "type": "AudioEncoderEncode",
+   "pos": [
+    -380,
+    1180
+   ],
+   "size": [
+    285,
+    46
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "audio_encoder",
+     "type": "AUDIO_ENCODER",
+     "link": 7
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 13
+    }
+   ],
+   "outputs": [
+    {
+     "name": "AUDIO_ENCODER_OUTPUT",
+     "type": "AUDIO_ENCODER_OUTPUT",
+     "links": [
+      15
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "AudioEncoderEncode"
+   },
+   "widgets_values": [],
+   "title": "音声解析（口パク用）"
+  },
+  {
+   "id": 11,
+   "type": "CLIPTextEncode",
+   "pos": [
+    -260,
+    40
+   ],
+   "size": [
+    430,
+    180
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 3
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      16
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    "A woman speaks naturally toward the camera, with clear lip movements synchronized to the audio, natural facial expressions and slight head movements. Fixed camera, no zoom, no cutaway, realistic style."
+   ],
+   "title": "プロンプト（動き・表情）"
+  },
+  {
+   "id": 12,
+   "type": "CLIPTextEncode",
+   "pos": [
+    -260,
+    260
+   ],
+   "size": [
+    430,
+    180
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 4
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      17
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+   ],
+   "title": "ネガティブ"
+  },
+  {
+   "id": 13,
+   "type": "PrimitiveFloat",
+   "pos": [
+    -260,
+    480
+   ],
+   "size": [
+    300,
+    60
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "FLOAT",
+     "type": "FLOAT",
+     "links": [
+      18
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PrimitiveFloat"
+   },
+   "widgets_values": [
+    5.0
+   ],
+   "title": "動画の長さ（秒）＝音声の長さ"
+  },
+  {
+   "id": 14,
+   "type": "ComfyMathExpression",
+   "pos": [
+    -260,
+    580
+   ],
+   "size": [
+    300,
+    90
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "values.a",
+     "type": "FLOAT",
+     "link": 18
+    }
+   ],
+   "outputs": [
+    {
+     "name": "FLOAT",
+     "type": "FLOAT",
+     "links": [],
+     "slot_index": 0
+    },
+    {
+     "name": "INT",
+     "type": "INT",
+     "links": [
+      19
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "BOOL",
+     "type": "BOOL",
+     "links": [],
+     "slot_index": 2
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ComfyMathExpression"
+   },
+   "widgets_values": [
+    "4 * max(1, round((a * 16 - 1) / 4)) + 1"
+   ],
+   "title": "秒 → フレーム（16fps）"
+  },
+  {
+   "id": 15,
+   "type": "WanSoundImageToVideo",
+   "pos": [
+    240,
+    120
+   ],
+   "size": [
+    300,
+    320
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 16
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 17
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 5
+    },
+    {
+     "name": "audio_encoder_output",
+     "type": "AUDIO_ENCODER_OUTPUT",
+     "link": 15
+    },
+    {
+     "name": "ref_image",
+     "type": "IMAGE",
+     "link": 10
+    },
+    {
+     "name": "control_video",
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "ref_motion",
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "link": 11
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "link": 12
+    },
+    {
+     "name": "length",
+     "type": "INT",
+     "link": 19
+    }
+   ],
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      20
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      21
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      22
+     ],
+     "slot_index": 2
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "WanSoundImageToVideo"
+   },
+   "widgets_values": [
+    864,
+    480,
+    81,
+    1
+   ],
+   "title": "音声 → 動画（口パク）"
+  },
+  {
+   "id": 16,
+   "type": "KSampler",
+   "pos": [
+    620,
+    120
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 2
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 20
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 21
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 22
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      23
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler"
+   },
+   "widgets_values": [
+    42,
+    "fixed",
+    4,
+    1.0,
+    "uni_pc",
+    "simple",
+    1.0
+   ],
+   "title": "生成設定（ターボ4ステップ）"
+  },
+  {
+   "id": 17,
+   "type": "VAEDecode",
+   "pos": [
+    1000,
+    120
+   ],
+   "size": [
+    210,
+    46
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 23
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 6
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      24
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": [],
+   "title": "映像デコード"
+  },
+  {
+   "id": 18,
+   "type": "CreateVideo",
+   "pos": [
+    1000,
+    240
+   ],
+   "size": [
+    270,
+    110
+   ],
+   "flags": {},
+   "order": 18,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 24
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 14
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": [
+      25
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CreateVideo"
+   },
+   "widgets_values": [
+    16.0,
+    "auto",
+    "sRGB",
+    "auto",
+    "none"
+   ],
+   "title": "動画作成（16fps・元音声付き）"
+  },
+  {
+   "id": 19,
+   "type": "SaveVideo",
+   "pos": [
+    1000,
+    400
+   ],
+   "size": [
+    480,
+    320
+   ],
+   "flags": {},
+   "order": 19,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 25
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "video/wan22_s2v_turbo",
+    "auto",
+    "auto",
+    "auto"
+   ],
+   "title": "保存"
+  },
+  {
+   "id": 20,
+   "type": "Note",
+   "pos": [
+    240,
+    520
+   ],
+   "size": [
+    680,
+    300
+   ],
+   "flags": {},
+   "order": 20,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "Note"
+   },
+   "widgets_values": [
+    "使い方\n1. 「人物画像」に顔と口がはっきり見える画像を入れる\n2. 「元の音声」に喋らせたい音声ファイルを選ぶ（音声は再生成されず、そのまま付く）\n3. 「動画の長さ（秒）」を音声の長さに合わせる（16fps固定、フレーム数は自動計算）\n   例: 3秒=49f / 5秒=81f / 8秒=129f / 10秒=161f\n4. 「サイズ（MP）」は0.4が標準。縦画像なら480x848くらいになる\n5. プロンプトは動きと表情だけ書く。セリフは書かなくてよい（音声が口を動かす）\n6. これはターボ版（Lightning LoRA、4ステップ・CFG1）。速い代わりに画質や口パク精度が通常版（20ステップ）より落ちることがある\n\n注意\n・音声は声だけのきれいなものがよい（BGM入りは口パクが乱れやすい）\n・長さが音声とずれると口の速さが合わなくなる\n・最初は5秒くらいの短い音声で試すのがおすすめ"
+   ],
+   "title": "使い方"
+  },
+  {
+   "id": 21,
+   "type": "LoraLoaderModelOnly",
+   "pos": [
+    -720,
+    150
+   ],
+   "size": [
+    390,
+    90
+   ],
+   "flags": {},
+   "order": 21,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      26
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoraLoaderModelOnly"
+   },
+   "widgets_values": [
+    "wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
+    1.0
+   ],
+   "title": "ターボLoRA（Lightning・強さ1.0）"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   21,
+   0,
+   "MODEL"
+  ],
+  [
+   2,
+   2,
+   0,
+   16,
+   0,
+   "MODEL"
+  ],
+  [
+   3,
+   3,
+   0,
+   11,
+   0,
+   "CLIP"
+  ],
+  [
+   4,
+   3,
+   0,
+   12,
+   0,
+   "CLIP"
+  ],
+  [
+   5,
+   4,
+   0,
+   15,
+   2,
+   "VAE"
+  ],
+  [
+   6,
+   4,
+   0,
+   17,
+   1,
+   "VAE"
+  ],
+  [
+   7,
+   5,
+   0,
+   10,
+   0,
+   "AUDIO_ENCODER"
+  ],
+  [
+   8,
+   6,
+   0,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   9,
+   7,
+   0,
+   8,
+   0,
+   "IMAGE"
+  ],
+  [
+   10,
+   7,
+   0,
+   15,
+   4,
+   "IMAGE"
+  ],
+  [
+   11,
+   8,
+   0,
+   15,
+   7,
+   "INT"
+  ],
+  [
+   12,
+   8,
+   1,
+   15,
+   8,
+   "INT"
+  ],
+  [
+   13,
+   9,
+   0,
+   10,
+   1,
+   "AUDIO"
+  ],
+  [
+   14,
+   9,
+   0,
+   18,
+   1,
+   "AUDIO"
+  ],
+  [
+   15,
+   10,
+   0,
+   15,
+   3,
+   "AUDIO_ENCODER_OUTPUT"
+  ],
+  [
+   16,
+   11,
+   0,
+   15,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   17,
+   12,
+   0,
+   15,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   18,
+   13,
+   0,
+   14,
+   0,
+   "FLOAT"
+  ],
+  [
+   19,
+   14,
+   1,
+   15,
+   9,
+   "INT"
+  ],
+  [
+   20,
+   15,
+   0,
+   16,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   21,
+   15,
+   1,
+   16,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   22,
+   15,
+   2,
+   16,
+   3,
+   "LATENT"
+  ],
+  [
+   23,
+   16,
+   0,
+   17,
+   0,
+   "LATENT"
+  ],
+  [
+   24,
+   17,
+   0,
+   18,
+   0,
+   "IMAGE"
+  ],
+  [
+   25,
+   18,
+   0,
+   19,
+   0,
+   "VIDEO"
+  ],
+  [
+   26,
+   21,
+   0,
+   2,
+   0,
+   "MODEL"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "モデル",
+   "bounding": [
+    -740,
+    0,
+    430,
+    650
+   ],
+   "color": "#3f789e",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "入力（画像と音声）",
+   "bounding": [
+    -740,
+    670,
+    760,
+    700
+   ],
+   "color": "#a1309b",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "プロンプトと長さ",
+   "bounding": [
+    -280,
+    0,
+    480,
+    700
+   ],
+   "color": "#88a",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "生成",
+   "bounding": [
+    220,
+    80,
+    1300,
+    780
+   ],
+   "color": "#b58b2a",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.7,
+   "offset": [
+    760,
+    60
+   ]
+  }
+ },
+ "version": 0.4
+}
+S2V_TURBO_WORKFLOW_JSON
 cat > "$S2V_DIR/Wan22-S2V-API.json" <<'S2V_API_JSON'
 {
   "1": {
@@ -1262,7 +2460,7 @@ cat > "$S2V_DIR/Wan22-S2V-API.json" <<'S2V_API_JSON'
     "class_type": "ModelSamplingSD3",
     "inputs": {
       "model": [
-        "1",
+        "20",
         0
       ],
       "shift": 8
@@ -1472,6 +2670,17 @@ cat > "$S2V_DIR/Wan22-S2V-API.json" <<'S2V_API_JSON'
       "filename_prefix": "video/wan22_s2v",
       "format": "auto",
       "codec": "auto"
+    }
+  },
+  "20": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "lora_name": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
+      "strength_model": 1.0
     }
   }
 }
@@ -1689,8 +2898,8 @@ if [[ "$S2V_NO_START" != 1 ]]; then
 else
   echo "Install complete. To start/restart only ComfyUI: bash $S2V_DIR/restart-comfyui.sh"
 fi
-printf '\nOpen the Pod HTTP service on port %s. In ComfyUI Workflows, open Wan22-S2V-LipSync.json.\n' "$S2V_PORT"
+printf '\nOpen the Pod HTTP service on port %s. In ComfyUI Workflows, open Wan22-S2V-LipSync.json (20 steps) or Wan22-S2V-LipSync-Turbo.json (4 steps).\n' "$S2V_PORT"
 echo 'Set the person image, the original audio file, and seconds = audio length (16fps).'
-echo 'Models: 24.0GB; output videos: '"$S2V_DIR/ComfyUI/output"
+echo 'Models: 25.2GB; output videos: '"$S2V_DIR/ComfyUI/output"
 echo 'ComfyUI log: '"$S2V_DIR/comfyui.log"
 echo 'Container disk is deleted when the Pod is terminated. Jupyter/FileBrowser were not restarted.'
