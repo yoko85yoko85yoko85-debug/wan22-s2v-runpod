@@ -102,7 +102,7 @@ cat > "$S2V_DIR/models.json" <<'S2V_MODELS_JSON'
       "hf_path": "split_files/vae/wan_2.1_vae.safetensors",
       "path": "vae/wan_2.1_vae.safetensors",
       "size": 253815318,
-      "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976"
+      "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"
     },
     {
       "repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
@@ -2732,6 +2732,38 @@ def check_idle(port):
         raise RuntimeError('ComfyUI has running/queued work; it was NOT stopped. Finish it before retrying.')
 
 
+
+def stop_irodori(port,table):
+    # Irodori-TTS (gradio_app.py) shares public 8188 via internal 18188 on
+    # the same Pod. Stop only that exact service so S2V can take the port
+    # back after a TTS session; unrelated listeners are still refused below.
+    pids=[]
+    for pid,(args,cwd,ppid) in table.items():
+        if not any(Path(a).name=='gradio_app.py' for a in args):continue
+        sport=None
+        for i,a in enumerate(args):
+            if a=='--server-port' and i+1<len(args):
+                try:sport=int(args[i+1])
+                except ValueError:pass
+            elif a.startswith('--server-port='):
+                try:sport=int(a.split('=',1)[1])
+                except ValueError:pass
+        if sport==port:pids.append(pid)
+    for pid in pids:
+        print('Stopping Irodori-TTS on port '+str(port)+' so S2V ComfyUI can use 8188...',flush=True)
+        try:os.kill(pid,signal.SIGTERM)
+        except ProcessLookupError:pass
+    for pid in pids:
+        for _ in range(30):
+            try:
+                os.kill(pid,0)
+                if Path('/proc/'+str(pid)+'/status').read_text().split('State:')[1].split()[0]=='Z':break
+            except (ProcessLookupError,FileNotFoundError,IndexError):break
+            time.sleep(1)
+        else:
+            try:os.kill(pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+
 def is_runpod_template():
     start=Path('/start.sh')
     return Path('/opt/comfyui-auth-proxy/auth_proxy.py').is_file() and start.is_file() and 'COMFYUI_INTERNAL_PORT=18188' in start.read_text()
@@ -2794,6 +2826,7 @@ def restart(root,port):
             try:os.kill(pid,0)
             except ProcessLookupError:break
             time.sleep(1)
+    stop_irodori(port,process_table())
     # Refuse to kill a respawned process or an unrelated listener.
     wait_for_port(listen,port)
     env=os.environ.copy();env.update(HF_HOME=str(root/'cache/hf'),PYTHONUNBUFFERED='1')
